@@ -1,0 +1,24 @@
+#!/bin/bash
+
+#SBATCH --job-name=salinity     
+#SBATCH --nodes=1                
+#SBATCH --ntasks-per-node=96      
+#SBATCH --cpus-per-task=1        
+#SBATCH --mem-per-cpu=4G         
+#SBATCH --time=00:30:00           
+#SBATCH --mail-user=xiaojin.zheng@princeton.edu
+#SBATCH --mail-type=ALL
+#SBATCH --output=test.out
+#SBATCH --error=test.err
+
+# 1. 加载基础环境
+module purge
+module load intel/2022.2.0 intel-mpi/intel/2021.7.0
+
+# 2. 【关键】加载 PLUMED 路径
+# 这行代码会自动帮你设好所有的 PATH 和 LD_LIBRARY_PATH，不用你手动写一堆 export
+source /home/xz2044/plumed2-2.8.3/sourceme.sh
+
+# 3. 运行你亲手编好的程序
+# 建议加上 -u 实时查看输出
+srun -u /home/xz2044/lammps-stable_29Aug2024/src/lmp_mpi -in in.production

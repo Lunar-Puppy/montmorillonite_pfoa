@@ -1,0 +1,128 @@
+# =================================================================
+# System Setup: Mt + Water + PFOA (Units: Real)
+# =================================================================
+
+units           real
+dimension       3
+atom_style      full
+boundary        p p p
+
+# ==========================================
+# 1. Define Force Field Styles
+# ==========================================
+pair_style      lj/cut/coul/long 12.0
+pair_modify     mix arithmetic
+kspace_style    pppm 1.0e-4
+
+bond_style      harmonic
+angle_style     harmonic
+dihedral_style  opls
+improper_style  cvff 
+
+# ==========================================
+# 2. Load Mt Data and Reserve Space
+# ==========================================
+read_data       mt.data &
+                extra/atom/types 8 &
+                extra/bond/types 7 &
+                extra/angle/types 9 &
+                extra/dihedral/types 9 &
+                extra/improper/types 1 &
+                extra/bond/per/atom 6 &
+                extra/angle/per/atom 15 &
+                extra/dihedral/per/atom 20 &
+                extra/improper/per/atom 5 &
+                extra/special/per/atom 30
+
+# ==========================================
+# 3. Set Masses (g/mol)
+# ==========================================
+mass            12 15.9994  # O_water (SPC/E)
+mass            13 1.00797  # H_water (SPC/E)
+
+mass            14 12.011   # C (aliphatic)
+mass            15 12.011   # C (carbonyl)
+mass            16 15.999   # O (carbonyl)
+mass            17 15.999   # O (hydroxyl)
+mass            18 1.008    # H (hydroxyl)
+mass            19 18.998   # F
+
+# ==========================================
+# 4. Pair Coefficients
+# ==========================================
+pair_coeff      12 12   0.1553  3.1655   # Strict SPC/E Water O
+pair_coeff      13 13   0.0000  0.0000
+
+pair_coeff      14 14   0.066   3.5000   # C (aliphatic)
+pair_coeff      15 15   0.070   3.5500   # C (carbonyl)
+pair_coeff      16 16   0.210   2.9600   # O (carbonyl)
+pair_coeff      17 17   0.170   3.1200   # O (hydroxyl)
+pair_coeff      18 18   0.000   0.0000   # H (hydroxyl)
+pair_coeff      19 19   0.060   2.9000   # F
+
+# ==========================================
+# 5. Bond, Angle, Dihedral, and Improper Coeffs
+# ==========================================
+# --- Bond Coeffs ---
+bond_coeff      3   450.0000  0.9572  # Water O-H
+bond_coeff      4   268.0000  1.5290  # PFOA C-C
+bond_coeff      5   317.0000  1.5220  # PFOA C-C_carb
+bond_coeff      6   570.0000  1.2290  # PFOA C=O
+bond_coeff      7   450.0000  1.3640  # PFOA C-OH
+bond_coeff      8   553.0000  0.9450  # PFOA O-H
+bond_coeff      9   367.0000  1.3600  # PFOA C-F
+
+# --- Angle Coeffs ---
+angle_coeff     1   55.000    104.52  # Water H-O-H
+angle_coeff     2   58.350    112.700 # PFOA C-C-C
+angle_coeff     3   63.000    111.100 # PFOA C-C-C_carb
+angle_coeff     4   80.000    120.400 # PFOA C-C_carb=O
+angle_coeff     5   70.000    108.000 # PFOA C-C_carb-OH
+angle_coeff     6   35.000    113.000 # PFOA C_carb-OH-H
+angle_coeff     7   80.000    121.000 # PFOA O=C_carb-OH
+angle_coeff     8   50.000    109.500 # PFOA C-C-F / F-C-C
+angle_coeff     9   77.000    109.100 # PFOA F-C-F
+
+# --- Dihedral Coeffs ---
+dihedral_coeff  1   -2.060  -0.313   0.315   0.000 
+dihedral_coeff  2    0.000   7.000   0.000   0.000 
+dihedral_coeff  3    1.500   5.500   0.000   0.000 
+dihedral_coeff  4    0.000   0.000   0.000   0.000 
+dihedral_coeff  5    0.000   7.250   0.000   0.000 
+dihedral_coeff  6   -2.500   0.000   0.250   0.000 
+dihedral_coeff  7    0.000   0.000   0.540   0.000 
+dihedral_coeff  8    1.000   0.546   0.450   0.000 
+dihedral_coeff  9    0.000   5.500   0.000   0.000 
+
+# --- Improper Coeffs ---
+improper_coeff  1   10.500  -1       2 
+
+# ==========================================
+# 6. Generate Molecules
+# ==========================================
+molecule        h2o TIP3P.txt offset 11 2 0 0 0
+molecule        pfoa pfoa.txt offset 13 3 1 0 0
+region          box_sol block INF INF INF INF 7 39.5
+
+create_atoms    0 random 5    67890 box_sol mol pfoa 22222 overlap 2.5
+create_atoms    0 random 1200 12345 box_sol mol h2o  11111 overlap 1.5
+
+# ==========================================
+# 7. Energy Minimization (Two-Stage Relaxation)
+# ==========================================
+comm_modify     cutoff 20.0
+special_bonds   lj/coul 0 0 0.5
+thermo          10
+
+# Stage 1: Ultra-small displacement to resolve severe overlaps safely
+min_modify      dmax 0.01 line quadratic
+minimize        1.0e-4 1.0e-6 2000 20000
+
+# Stage 2: Normal relaxation
+min_modify      dmax 0.1
+minimize        1.0e-4 1.0e-6 2000 20000
+
+# ==========================================
+# 8. Output Structure
+# ==========================================
+write_data      Water_Mt_PFOA.data
